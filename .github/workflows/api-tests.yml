@@ -1,0 +1,85 @@
+name: API Tests (SuperTest + Jest)
+
+on:
+  push:
+    branches: [main, develop, 'feature/**', 'fix/**']
+    paths:
+      - 'integration/**'
+      - 'package.json'
+      - 'jest.config.ts'
+      - 'tsconfig.json'
+      - 'tsconfig.spec.json'
+      - '.github/workflows/api-tests.yml'
+  pull_request:
+    branches: [main, develop]
+    paths:
+      - 'integration/**'
+      - 'jest.config.ts'
+  schedule:
+    - cron: '0 2 * * *'
+  workflow_dispatch:
+    inputs:
+      test_pattern:
+        description: 'Spec file pattern (e.g. get-all-users, create-user, or blank for all)'
+        required: false
+        default: ''
+
+permissions:
+  contents: read
+  checks: write
+  pull-requests: write
+
+jobs:
+  api-tests:
+    name: API Tests — Node ${{ matrix.node-version }}
+    runs-on: ubuntu-latest
+
+    strategy:
+      fail-fast: false
+      matrix:
+        node-version: [18.x, 20.x]
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js ${{ matrix.node-version }}
+        uses: actions/setup-node@v4
+        with:
+          node-version: ${{ matrix.node-version }}
+          cache: 'npm'
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: TypeScript type check
+        run: npx tsc --noEmit
+
+      - name: Run API tests
+        run: |
+          PATTERN="${{ github.event.inputs.test_pattern }}"
+          if [ -n "$PATTERN" ]; then
+            npx jest --config=jest.config.ts --testPathPattern="integration/specs/$PATTERN"
+          else
+            npm run test:api
+          fi
+        env:
+          CI: true
+          NODE_ENV: test
+
+      - name: Publish Jest test results
+        uses: dorny/test-reporter@v1
+        if: always()
+        with:
+          name: 'API Test Results — Node ${{ matrix.node-version }}'
+          path: 'reports/api/api-results.xml'
+          reporter: jest-junit
+          fail-on-error: false
+
+      - name: Upload API reports
+        uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: api-test-reports-node-${{ matrix.node-version }}
+          path: reports/api/
+          retention-days: 30

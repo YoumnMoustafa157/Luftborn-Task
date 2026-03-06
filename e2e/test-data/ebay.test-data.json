@@ -1,0 +1,13 @@
+{
+    "search": {
+        "query": "mazda mx-5",
+        "expectedKeywords": ["mazda", "mx-5", "miata"],
+        "minResults": 1
+    },
+    "filters": {
+        "transmission": {
+            "category": "Transmission",
+            "value": "Manual"
+        }
+    }
+}
